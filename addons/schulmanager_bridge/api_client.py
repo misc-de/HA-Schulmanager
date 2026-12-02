@@ -36,14 +36,8 @@ WEEKDAY_NAMES = [
 _LOGGER = logging.getLogger(__name__)
 
 BASE_URL = "https://login.schulmanager-online.de"
-SALT_URL = f"{BASE_URL}/api/get-salt"
 LOGIN_URL = f"{BASE_URL}/api/login"
 CALLS_URL = f"{BASE_URL}/api/calls"
-
-# The web app derives the password hash with these parameters; the server
-# rejects anything else, so they are not tunable.
-PBKDF2_ITERATIONS = 99999
-PBKDF2_DKLEN = 512
 
 # The API accepts a dummy bundle version — the real one only matters to the
 # web app's own cache busting.
@@ -112,8 +106,8 @@ class _Session:
         return bool(self.jwt) and datetime.now(timezone.utc) < self.expires_at - TOKEN_LEEWAY
 
 
-# Sessions are shared across requests so the expensive PBKDF2 step runs about
-# once an hour instead of on every fetch. FastAPI serves sync endpoints from a
+# Sessions are shared across requests so the bridge logs in about once an hour
+# instead of on every fetch. FastAPI serves sync endpoints from a
 # thread pool, hence the lock.
 _SESSIONS: dict[str, _Session] = {}
 _SESSION_LOCK = threading.Lock()
@@ -222,23 +216,13 @@ class SchulmanagerClient:
                 if session is not None and session.is_valid():
                     return session
 
-        salt = self._fetch_salt()
-        started = time.perf_counter()
-        password_hash = hashlib.pbkdf2_hmac(
-            "sha512",
-            self._password.encode("latin-1", errors="strict"),
-            salt.encode("utf-8"),
-            PBKDF2_ITERATIONS,
-            dklen=PBKDF2_DKLEN,
-        ).hex()
-        _LOGGER.debug("Derived password hash in %.0f ms", (time.perf_counter() - started) * 1000)
-
+        # Since 2026-12 the web app posts the plain password; the former
+        # /api/get-salt + PBKDF2 hash step was removed server side (HTTP 404).
         payload = self._post(
             LOGIN_URL,
             {
                 "emailOrUsername": self._username,
                 "password": self._password,
-                "hash": password_hash,
                 "mobileApp": False,
                 "userId": None,
                 "twoFactorCode": None,
@@ -249,6 +233,11 @@ class SchulmanagerClient:
         if "multipleAccounts" in payload:
             raise SchulmanagerConnectionError(
                 "This account belongs to several schools, which the bridge cannot pick between yet."
+            )
+
+        if payload.get("requireTwoFactorEmailCode") or payload.get("requireTOTP"):
+            raise SchulmanagerConnectionError(
+                "Schulmanager asks for a two-factor code, which the bridge cannot provide."
             )
 
         token = payload.get("jwt")
@@ -271,17 +260,6 @@ class SchulmanagerClient:
             session.expires_at.isoformat(timespec="seconds"),
         )
         return session
-
-    def _fetch_salt(self) -> str:
-        salt = self._post(
-            SALT_URL,
-            {"emailOrUsername": self._username, "userId": None, "institutionId": None},
-        )
-        if not isinstance(salt, str) or not salt:
-            # An unknown user yields no usable salt, which is already a
-            # credential problem rather than a transport one.
-            raise SchulmanagerAuthError("Schulmanager did not return a salt for this user.")
-        return salt
 
     @staticmethod
     def _extract_students(user: dict[str, Any]) -> list[dict[str, Any]]:

@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.3.45
+- **Fix: Stundenplan, Hausaufgaben und alle anderen Sensoren „nicht verfügbar“.** Schulmanager hat am 01.12.2026 den Login umgestellt: Der Endpunkt `/api/get-salt` existiert nicht mehr (HTTP 404), die Weboberfläche schickt das Passwort jetzt direkt an `/api/login`. Die Bridge macht es genauso; der PBKDF2-Schritt entfällt, die Anmeldung ist dadurch auch schneller
+- Verlangt Schulmanager eine Zwei-Faktor-Bestätigung, meldet die Bridge das jetzt ausdrücklich, statt die Zugangsdaten für falsch zu erklären
+
 ## 0.3.44
 - **Hausaufgaben-Karte: Zeitraum wählbar.** Unter dem Titel gibt es die Schalter „1 Woche“, „2 Wochen“ und „Alle“; ein Klick filtert sofort. Künftige Einträge bleiben immer sichtbar
 - Der Startzeitraum lässt sich im Karten-Editor (Dropdown „Zeitraum“) oder per YAML mit `days: 7`, `14` oder `0` festlegen. Bestehende Karten ohne `days` zeigen weiterhin alle Einträge, neu angelegte Karten starten mit 2 Wochen

@@ -34,7 +34,7 @@ Responsibilities:
 - isolate per-module failures so one broken module cannot fail the fetch
 
 Since 0.3.41 the bridge talks to the same JSON API the web front end uses
-(`/api/get-salt` → `/api/login` → `/api/calls`); it no longer renders pages in a
+(`/api/login` → `/api/calls`); it no longer renders pages in a
 browser. Keeping it as a separate add-on means the login — whose key derivation
 is deliberately expensive — and the cached token live outside the Home Assistant
 process.

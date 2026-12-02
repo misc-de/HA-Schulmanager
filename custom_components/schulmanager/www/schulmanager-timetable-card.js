@@ -1,4 +1,4 @@
-const CARD_VERSION = "0.3.44";
+const CARD_VERSION = "0.3.45";
 const DAYS = [
   ["monday", "Mo"],
   ["tuesday", "Di"],

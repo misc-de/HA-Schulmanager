@@ -390,3 +390,44 @@ def test_extract_students_handles_parent_and_student_accounts() -> None:
     assert module.SchulmanagerClient._extract_students(own)[0]["id"] == 42
 
     assert module.SchulmanagerClient._extract_students({}) == []
+
+
+def _jwt(exp: int) -> str:
+    claims = base64.urlsafe_b64encode(json.dumps({"exp": exp}).encode()).decode().rstrip("=")
+    return f"h.{claims}.s"
+
+
+def test_authenticate_posts_the_plain_password_without_a_salt_step() -> None:
+    # Schulmanager dropped /api/get-salt in 2026-12 (HTTP 404); the web app
+    # now sends only the password to /api/login.
+    module = load_api_module()
+    client = module.SchulmanagerClient("user@test.de", "pw")
+    calls: list[tuple[str, dict]] = []
+    exp = int((datetime.now(timezone.utc) + timedelta(hours=1)).timestamp())
+
+    def fake_post(url, payload, token=None):
+        calls.append((url, payload))
+        return {"jwt": _jwt(exp), "user": {"associatedParents": [{"student": {"id": 7}}]}}
+
+    client._post = fake_post
+    session = client._authenticate(force_fresh=True)
+
+    assert [url for url, _ in calls] == [module.LOGIN_URL]
+    payload = calls[0][1]
+    assert payload["emailOrUsername"] == "user@test.de"
+    assert payload["password"] == "pw"
+    assert "hash" not in payload
+    assert session.students == [{"id": 7}]
+
+
+def test_authenticate_reports_a_two_factor_request_as_connection_error() -> None:
+    module = load_api_module()
+    client = module.SchulmanagerClient("user@test.de", "pw")
+    client._post = lambda url, payload, token=None: {"requireTOTP": True}
+
+    try:
+        client._authenticate(force_fresh=True)
+    except module.SchulmanagerConnectionError as err:
+        assert "two-factor" in str(err)
+    else:
+        raise AssertionError("expected SchulmanagerConnectionError")
