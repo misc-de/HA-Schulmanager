@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.3.46
+- **Hausaufgaben-Karte merkt sich den Zeitraum.** Die Wahl „1 Woche“, „2 Wochen“ oder „Alle“ bleibt nach dem Neuladen, beim Seitenwechsel und in der App erhalten. Sie wird im Home-Assistant-Benutzerprofil gespeichert und gilt damit auch auf den anderen Geräten desselben Benutzers
+- Der Zeitraum aus dem Karten-Editor (`days`) ist nur noch der Startwert, solange noch nichts gewählt wurde; eine Änderung im Editor wird als neue Wahl übernommen
+- Bridge und Sensoren sind unverändert
+
 ## 0.3.45
 - **Fix: Stundenplan, Hausaufgaben und alle anderen Sensoren „nicht verfügbar“.** Schulmanager hat am 01.12.2026 den Login umgestellt: Der Endpunkt `/api/get-salt` existiert nicht mehr (HTTP 404), die Weboberfläche schickt das Passwort jetzt direkt an `/api/login`. Die Bridge macht es genauso; der PBKDF2-Schritt entfällt, die Anmeldung ist dadurch auch schneller
 - Verlangt Schulmanager eine Zwei-Faktor-Bestätigung, meldet die Bridge das jetzt ausdrücklich, statt die Zugangsdaten für falsch zu erklären

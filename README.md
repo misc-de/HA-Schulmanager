@@ -283,8 +283,10 @@ days: 14
 `days` legt den Zeitraum fest, mit dem die Karte startet: `7` (letzte Woche),
 `14` (letzte zwei Wochen) oder `0` (alle Einträge, Standard ohne Angabe).
 Künftige Einträge bleiben immer sichtbar. In der Karte selbst lässt sich der
-Zeitraum jederzeit über die Schalter „1 Woche“, „2 Wochen“ und „Alle“ wechseln;
-diese Auswahl gilt nur bis zum Neuladen der Seite.
+Zeitraum jederzeit über die Schalter „1 Woche“, „2 Wochen“ und „Alle“ wechseln.
+Diese Auswahl wird im Home-Assistant-Benutzerprofil gespeichert und gilt danach
+auf allen Geräten dieses Benutzers; `days` ist dann nur noch der Startwert für
+neue Benutzer oder Geräte.
 
 Beim Hinzufügen über den visuellen Editor bieten die Cards eine Entitätsauswahl
 und bevorzugen passende Schulmanager-Online-Sensoren. Die Integration stellt die

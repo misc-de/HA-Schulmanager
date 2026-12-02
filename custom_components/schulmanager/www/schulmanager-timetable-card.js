@@ -1,4 +1,4 @@
-const CARD_VERSION = "0.3.45";
+const CARD_VERSION = "0.3.46";
 const DAYS = [
   ["monday", "Mo"],
   ["tuesday", "Di"],
@@ -63,6 +63,27 @@ const HOMEWORK_RANGES = [
 const normalizeRange = (value) => {
   const days = Number(value);
   return HOMEWORK_RANGES.some(([option]) => option === days) ? days : 0;
+};
+
+// Gewählter Zeitraum je Sensor: lokal (sofort beim Laden) und im HA-Benutzerprofil
+// (frontend/user_data), damit die Wahl auch auf anderen Geräten gilt.
+const rangeStorageKey = (entityId) => `schulmanager-homework-range:${entityId}`;
+
+const readLocalRange = (entityId) => {
+  try {
+    const stored = window.localStorage?.getItem(rangeStorageKey(entityId));
+    return stored === null || stored === undefined ? null : normalizeRange(stored);
+  } catch (_err) {
+    return null;
+  }
+};
+
+const writeLocalRange = (entityId, days) => {
+  try {
+    window.localStorage?.setItem(rangeStorageKey(entityId), String(days));
+  } catch (_err) {
+    // Privater Modus o. ä.: dann gilt nur das HA-Benutzerprofil.
+  }
 };
 
 const toIsoDate = (date) =>
@@ -765,18 +786,59 @@ class SchulmanagerHomeworkCard extends HTMLElement {
   }
 
   setConfig(config) {
+    const previous = this._config;
     this._config = { title: "Hausaufgaben", ...config };
-    this._range = normalizeRange(this._config.days);
+    const entityId = this._config.entity || "";
+    const configRange = normalizeRange(this._config.days);
+
+    if (previous && previous.entity === entityId && previous.days !== this._config.days) {
+      // Im Karten-Editor geändert: das ist eine bewusste Wahl und gilt ab jetzt.
+      this._storeRange(configRange);
+    } else if (!previous || previous.entity !== entityId) {
+      const stored = entityId ? readLocalRange(entityId) : null;
+      this._range = stored ?? configRange;
+      this._userRangeLoaded = false;
+    }
     this._render();
   }
 
   set hass(hass) {
     this._hass = hass;
+    this._loadUserRange();
     this._render();
   }
 
   getCardSize() {
     return 5;
+  }
+
+  async _loadUserRange() {
+    const entityId = this._config?.entity;
+    if (this._userRangeLoaded || !entityId || !this._hass?.callWS) return;
+    this._userRangeLoaded = true;
+    try {
+      const result = await this._hass.callWS({ type: "frontend/get_user_data", key: rangeStorageKey(entityId) });
+      const value = result?.value;
+      if (value === null || value === undefined || entityId !== this._config?.entity) return;
+      const days = normalizeRange(value);
+      writeLocalRange(entityId, days);
+      if (days !== this._range) {
+        this._range = days;
+        this._render();
+      }
+    } catch (_err) {
+      // Ohne Benutzerprofil bleibt die lokal gespeicherte Wahl.
+    }
+  }
+
+  _storeRange(days) {
+    this._range = days;
+    const entityId = this._config?.entity;
+    if (!entityId) return;
+    writeLocalRange(entityId, days);
+    this._hass
+      ?.callWS?.({ type: "frontend/set_user_data", key: rangeStorageKey(entityId), value: days })
+      .catch(() => {});
   }
 
   _renderEntry(entry) {
@@ -800,7 +862,7 @@ class SchulmanagerHomeworkCard extends HTMLElement {
     this.shadowRoot.addEventListener("click", (ev) => {
       const button = ev.target.closest?.("[data-range]");
       if (!button) return;
-      this._range = normalizeRange(button.dataset.range);
+      this._storeRange(normalizeRange(button.dataset.range));
       this._render();
     });
   }
